@@ -28,6 +28,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useRouter } from '@/lib/router';
+import { usePeriod } from '@/lib/period';
 import {
   formatCurrencyPaise,
   formatCurrencyCompactPaise,
@@ -109,8 +110,7 @@ const MONTH_PAGE_SIZE = 10;
 export const DashboardPage = () => {
   const { navigate } = useRouter();
   const [period, setPeriod] = useState<Period>('monthly');
-  const [customFrom, setCustomFrom] = useState('');
-  const [customTo, setCustomTo] = useState('');
+  const { from: customFrom, to: customTo, setFrom: setCustomFrom, setTo: setCustomTo } = usePeriod();
   const customRange = customFrom && customTo ? { from: customFrom, to: customTo } : null;
   const [overview, setOverview] = useState<Overview | null>(null);
   const [series, setSeries] = useState<SeriesPoint[]>([]);

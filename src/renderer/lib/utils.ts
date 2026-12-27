@@ -3,13 +3,16 @@ import { twMerge } from 'tailwind-merge';
 
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 
+// Shared: building an Intl.NumberFormat per call made large tables crawl.
+const inr = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
 export const formatCurrencyPaise = (paise: number | null | undefined) => {
   if (paise === null || paise === undefined) return '—';
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(paise / 100);
+  return inr.format(paise / 100);
 };
 
 export const formatDate = (iso: string | null | undefined) => {
@@ -38,11 +41,7 @@ export const formatCurrencyCompactPaise = (paise: number | null | undefined): st
   if (abs < 1_000) return `₹${sign}${Math.round(rupees)}`;
   if (abs < 1_00_000) {
     // < 1 lakh: show in thousands as ₹X,XXX with comma grouping (Indian)
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(rupees);
+    return inr.format(rupees);
   }
   if (abs < 1_00_00_000) {
     // 1L to <1Cr

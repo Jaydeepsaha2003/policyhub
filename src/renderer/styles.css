@@ -36,6 +36,7 @@
   }
 
   .dark {
+    color-scheme: dark; /* native scrollbars, checkboxes, selects */
     --background: 222 47% 6%;
     --foreground: 210 20% 96%;
 
@@ -67,6 +68,14 @@
 
   * {
     @apply border-border;
+  }
+
+  /* Laptop-size windows (incl. Full HD at 125% Windows scaling): every
+     rem-based size in the app shrinks together. */
+  @media (max-width: 1600px) {
+    html {
+      font-size: 14px;
+    }
   }
 
   body {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -43,11 +43,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRouter } from '@/lib/router';
-import {
-  formatCurrencyCompactPaise,
-  formatCurrencyPaise,
-  formatDate,
-} from '@/lib/utils';
+import { usePeriod } from '@/lib/period';
+import { formatCurrencyPaise, formatDate } from '@/lib/utils';
+import { MODE_LABEL } from './policy-detail';
+import { statusLabel } from './policies';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -144,7 +143,62 @@ type Chip = {
   navigateTo: string;
   // 'paid' / 'completed' style are dimmed and strikethrough on the grid.
   isDone?: boolean;
+  policyId?: string; // maturity + repayment only
+  // Blank values are dropped when shown.
+  status: string;
+  details: [label: string, value: string | number | null | undefined][];
 };
+
+const dueStatus = (status: string, date: string): string =>
+  status === 'paid' ? 'Paid' : date < isoToday() ? 'Overdue' : 'Pending';
+
+const STATUS_VARIANT: Record<string, 'success' | 'danger' | 'warning' | undefined> = {
+  Paid: 'success',
+  Completed: 'success',
+  Received: 'success',
+  Active: 'success',
+  Overdue: 'danger',
+  Lapsed: 'danger',
+  Pending: 'warning',
+};
+
+// Maps any entry onto the page's Status filter values.
+const chipState = (c: Chip) =>
+  c.status === 'Skipped' || c.status === 'Cancelled'
+    ? 'skipped'
+    : c.isDone
+      ? 'completed'
+      : c.date < isoToday()
+        ? 'overdue'
+        : 'pending';
+
+// Money going out and coming in are kept apart. A policy's maturity is also
+// tracked as repayment rows, so it is counted only when those aren't listed.
+const sumChips = (rows: Chip[]) => {
+  const repaid = new Set(rows.filter((c) => c.kind === 'repayment').map((c) => c.policyId));
+  let payments = 0;
+  let receipts = 0;
+  for (const c of rows) {
+    if (c.kind === 'repayment') receipts += c.amount ?? 0;
+    else if (c.kind === 'maturity') receipts += repaid.has(c.policyId) ? 0 : c.amount ?? 0;
+    else payments += c.amount ?? 0;
+  }
+  return { payments, receipts };
+};
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// "₹1,000 on 01-05-2026 · UPI · HDFC 1234", or null when nothing is recorded.
+const settled = (
+  amount: number | null,
+  date: string | null,
+  ...how: (string | null | undefined)[]
+) =>
+  date
+    ? [`${formatCurrencyPaise(amount ?? 0)} on ${formatDate(date)}`, ...how]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
 
 const CHIP_DOT: Record<ChipKind, string> = {
   event: '',                       // event chips use their category color
@@ -202,7 +256,21 @@ type CustomCategoryRow = { id: string; label: string; colorKey: string };
 
 export const CalendarPage = () => {
   const { navigate } = useRouter();
-  const [view, setView] = useState<'calendar' | 'list' | 'events'>('calendar');
+  const { from, to } = usePeriod();
+  // View + month survive opening a policy/event and coming back.
+  const [stored] = useState<{
+    view?: 'calendar' | 'list' | 'events';
+    year?: number;
+    month?: number;
+    from?: string;
+  }>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('calendar.view') ?? '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [view, setView] = useState<'calendar' | 'list' | 'events'>(stored.view ?? 'calendar');
 
   // Domain rows.
   const [events, setEvents] = useState<Event[]>([]);
@@ -227,13 +295,35 @@ export const CalendarPage = () => {
   });
 
   const today = new Date();
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth());
+  const [year, setYear] = useState(stored.year ?? today.getFullYear());
+  const [month, setMonth] = useState(stored.month ?? today.getMonth());
+
+  // A newly picked period moves the grid to its first month.
+  const lastFrom = useRef(stored.from ?? '');
+  useEffect(() => {
+    if (from && from !== lastFrom.current) {
+      setYear(Number(from.slice(0, 4)));
+      setMonth(Number(from.slice(5, 7)) - 1);
+    }
+    lastFrom.current = from;
+  }, [from]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('calendar.view', JSON.stringify({ view, year, month, from }));
+    } catch {
+      /* ignore */
+    }
+  }, [view, year, month, from]);
+  // Rows ticked in the List view, to total their amounts.
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [allMonths, setAllMonths] = useState(false);
+  const [listLimit, setListLimit] = useState(100);
   const [exporting, setExporting] = useState(false);
   // Clicked chip → popup card. null when closed.
   const [popupChip, setPopupChip] = useState<Chip | null>(null);
 
   const anyEventFilterActive =
+    Boolean(from || to) ||
     q.trim() !== '' || categoryFilter !== 'all' || statusFilter !== 'all';
 
   const load = async () => {
@@ -291,6 +381,16 @@ export const CalendarPage = () => {
     });
   }, [events, q, categoryFilter, statusFilter, todayIsoForFilter]);
 
+  // List / Events views also honour the app-wide period; the month grid
+  // doesn't, so paging outside the period never looks like missing data.
+  const listEvents = useMemo(
+    () =>
+      filteredEvents.filter(
+        (e) => (!from || e.eventDate >= from) && (!to || e.eventDate <= to),
+      ),
+    [filteredEvents, from, to],
+  );
+
   // Build a unified chip list from every enabled source.
   const chips = useMemo<Chip[]>(() => {
     const out: Chip[] = [];
@@ -327,11 +427,25 @@ export const CalendarPage = () => {
           dotClass: colorFor(e),
           navigateTo: `/calendar/${e.id}`,
           isDone: e.status !== 'pending',
+          status: capitalise(effectiveEventStatus(e, isoToday())),
+          details: [
+            ['Category', displayCategory(e)],
+            ['Repeats', e.isRecurring ? MODE_LABEL[e.frequency] ?? capitalise(e.frequency) : null],
+            ['Occurrence', e.occurrenceTotal > 1 ? `${e.occurrenceNo} of ${e.occurrenceTotal}` : null],
+            ['Notes', e.notes],
+          ],
         });
       }
     }
 
     const policyById = new Map(policies.map((p) => [p.id, p]));
+    const countBy = (rows: any[], key: string) => {
+      const n = new Map<string, number>();
+      for (const r of rows) n.set(r[key], (n.get(r[key]) ?? 0) + 1);
+      return n;
+    };
+    const policyInst = countBy(payments, 'policyId');
+    const fundInst = countBy(mfPayments, 'mutualFundId');
 
     if (sourcesOn.premium) {
       for (const p of payments) {
@@ -347,6 +461,19 @@ export const CalendarPage = () => {
           dotClass: CHIP_DOT.premium,
           navigateTo: `/policies/${policy.id}`,
           isDone: p.status === 'paid',
+          status: dueStatus(p.status, p.dueDate),
+          details: [
+            ['Company', policy.companyName],
+            ['Plan', policy.planName],
+            ['Policy holder', policy.policyHolder],
+            ['Policy no', policy.policyNo],
+            ['Installment', `${p.installmentNo} of ${policyInst.get(p.policyId)}`],
+            ['Payment mode', MODE_LABEL[policy.paymentMode]],
+            ['Sum assured', formatCurrencyPaise(policy.sumAssured)],
+            ['Matures on', formatDate(policy.maturityDate)],
+            ['Agent', [policy.agentName, policy.agentContact].filter(Boolean).join(' · ')],
+            ['Paid', settled(p.paidAmount, p.paidDate, p.paymentMethod, p.paymentSourceName)],
+          ],
         });
       }
     }
@@ -357,6 +484,7 @@ export const CalendarPage = () => {
         out.push({
           kind: 'maturity',
           id: `mat-${p.id}`,
+          policyId: p.id,
           date: p.maturityDate,
           title: `${p.policyNo} maturity`,
           subtitle: p.policyHolder,
@@ -364,6 +492,20 @@ export const CalendarPage = () => {
           dotClass: CHIP_DOT.maturity,
           navigateTo: `/policies/${p.id}`,
           isDone: p.status === 'matured',
+          status: statusLabel(p.status),
+          details: [
+            ['Company', p.companyName],
+            ['Plan', p.planName],
+            ['Policy holder', p.policyHolder],
+            ['Policy no', p.policyNo],
+            ['Started on', p.commencementDate ? formatDate(p.commencementDate) : null],
+            ['Nominee', p.nomineeName],
+            ['Payout', p.maturityType === 'regular_income' ? 'Regular income' : 'Lumpsum'],
+            [
+              'Payout account',
+              [p.maturityBankName, p.maturityAccountNo].filter(Boolean).join(' · '),
+            ],
+          ],
         });
       }
     }
@@ -375,20 +517,33 @@ export const CalendarPage = () => {
           id: m.id,
           date: m.dueDate,
           title: `${m.folioNo} SIP`,
-          subtitle: `${m.accountHolder} · ${m.schemeName}`,
+          subtitle: m.accountHolder,
           amount: m.expectedAmount,
           dotClass: CHIP_DOT.mf_sip,
           navigateTo: `/mutual-funds/${m.mutualFundId}`,
           isDone: m.status === 'paid',
+          status: dueStatus(m.status, m.dueDate),
+          details: [
+            ['Provider', m.provider],
+            ['Scheme', m.schemeName],
+            ['Account holder', m.accountHolder],
+            ['Folio no', m.folioNo],
+            ['Installment', `${m.installmentNo} of ${fundInst.get(m.mutualFundId)}`],
+            ['Frequency', MODE_LABEL[m.fundType] ?? 'Lumpsum'],
+            ['Debit account', [m.debitBankName, m.debitAccountNo].filter(Boolean).join(' · ')],
+            ['Paid', settled(m.paidAmount, m.paidDate, m.paymentMethod, m.paymentSourceName)],
+          ],
         });
       }
     }
 
     if (sourcesOn.repayment) {
       for (const r of repayments) {
+        const policy = policyById.get(r.policyId);
         out.push({
           kind: 'repayment',
           id: r.id,
+          policyId: r.policyId,
           date: r.expectedDate,
           title: r.title,
           subtitle: r.policyNo ?? '—',
@@ -397,6 +552,16 @@ export const CalendarPage = () => {
           // No detail page for repayments — land on the listing.
           navigateTo: '/repayments',
           isDone: r.status === 'received',
+          status: capitalise(r.status),
+          details: [
+            ['Company', policy?.companyName],
+            ['Plan', policy?.planName],
+            ['Policy holder', policy?.policyHolder],
+            ['Policy no', policy?.policyNo],
+            ['Frequency', MODE_LABEL[r.frequency] ?? 'One-time'],
+            ['Received', settled(r.receivedAmount, r.receivedDate, r.receivedSourceName)],
+            ['Notes', r.notes],
+          ],
         });
       }
     }
@@ -411,6 +576,35 @@ export const CalendarPage = () => {
     sourcesOn,
     customCategories,
   ]);
+
+  // List view: every entry on the calendar for the month shown, or for the
+  // app-wide period, or for all months. Events in `chips` are already
+  // filtered; here the same filters are applied to the other sources.
+  const listChips = useMemo(() => {
+    if (view !== 'list') return [];
+    const needle = q.trim().toLowerCase();
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+    return chips
+      .filter((c) => {
+        if (from || to) {
+          if ((from && c.date < from) || (to && c.date > to)) return false;
+        } else if (!allMonths && !c.date.startsWith(monthKey)) return false;
+        if (c.kind === 'event') return true;
+        if (categoryFilter !== 'all') return false; // categories exist only on events
+        if (statusFilter !== 'all' && chipState(c) !== statusFilter) return false;
+        return (
+          !needle ||
+          [c.title, c.subtitle, ...c.details.map(([, v]) => v)]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle)
+        );
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [view, chips, q, categoryFilter, statusFilter, from, to, allMonths, year, month]);
+  const checkedChips = listChips.filter((c) => checked.has(c.id));
+  const allChecked = listChips.length > 0 && checkedChips.length === listChips.length;
+  const totals = sumChips(checkedChips.length > 0 ? checkedChips : listChips);
 
   const monthLabel = new Date(year, month, 1).toLocaleString('default', {
     month: 'long',
@@ -471,7 +665,7 @@ export const CalendarPage = () => {
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-8"
-              placeholder="Search calendar event title…"
+              placeholder={view === 'list' ? 'Search title, holder, company…' : 'Search calendar event title…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -511,7 +705,7 @@ export const CalendarPage = () => {
               setExporting(true);
               try {
                 const opts = anyEventFilterActive
-                  ? { eventIds: filteredEvents.map((e) => e.id) }
+                  ? { eventIds: listEvents.map((e) => e.id) }
                   : undefined;
                 const res = await window.policyhub.calendar.exportExcel(opts);
                 if (res?.saved) {
@@ -533,7 +727,7 @@ export const CalendarPage = () => {
             ) : (
               <FileSpreadsheet className="h-4 w-4" />
             )}
-            Export to Excel
+            Export events
           </Button>
           <Button onClick={() => navigate('/calendar/new')}>
             <Plus className="h-4 w-4" />
@@ -615,7 +809,7 @@ export const CalendarPage = () => {
         />
       ) : view === 'events' ? (
         <EventsView
-          events={filteredEvents}
+          events={listEvents}
           customCategories={customCategories}
           onMarkDone={async (id) => {
             try {
@@ -656,72 +850,117 @@ export const CalendarPage = () => {
           }}
         />
       ) : (
-        // List view — calendar events only, with their own actions.
+        // List view — the same entries as the month grid, one row each.
         <Card>
           <CardContent className="p-0">
-            {filteredEvents.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+              {from || to ? (
+                <div className="text-sm font-medium">
+                  {from ? formatDate(from) : 'Start'} – {to ? formatDate(to) : 'End'}
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1">
+                    {!allMonths && (
+                      <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => stepMonth(-1)}>
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <div className="min-w-36 text-center text-sm font-semibold">
+                      {allMonths ? 'All months' : monthLabel}
+                    </div>
+                    {!allMonths && (
+                      <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => stepMonth(1)}>
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setAllMonths(!allMonths)}>
+                    {allMonths ? 'Show one month' : 'Show all months'}
+                  </Button>
+                </>
+              )}
+            </div>
+            {listChips.length === 0 ? (
               <TableEmpty>
-                <div>No events match your filters.</div>
-                <Button size="sm" onClick={() => navigate('/calendar/new')}>
-                  Add your first event
-                </Button>
+                <div>Nothing here matches your filters.</div>
               </TableEmpty>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all rows"
+                        checked={allChecked}
+                        onChange={() =>
+                          setChecked(new Set(allChecked ? [] : listChips.map((c) => c.id)))
+                        }
+                      />
+                    </TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Title</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Recurrence</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Company / details</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredEvents.map((e) => (
-                    <TableRow
-                      key={e.id}
-                      className="cursor-pointer"
-                      onClick={() => navigate(`/calendar/${e.id}`)}
-                    >
-                      <TableCell>{formatDate(e.eventDate)}</TableCell>
-                      <TableCell className="font-medium">{e.title}</TableCell>
+                  {listChips.slice(0, listLimit).map((c) => (
+                    <TableRow key={c.id} className="cursor-pointer" onClick={() => setPopupChip(c)}>
+                      <TableCell onClick={(ev) => ev.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${c.title}, ${formatDate(c.date)}`}
+                          checked={checked.has(c.id)}
+                          onChange={() => {
+                            const next = new Set(checked);
+                            if (!next.delete(c.id)) next.add(c.id);
+                            setChecked(next);
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        {formatDate(c.date)}
+                      </TableCell>
                       <TableCell>
+                        <div className="font-medium">{c.title}</div>
+                        <div className="text-xs text-muted-foreground">{c.subtitle}</div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className={cn(
-                              'h-2 w-2 rounded-full',
-                              CATEGORY_DOT[e.category] ?? 'bg-slate-500',
-                            )}
-                          />
-                          {displayCategory(e)}
+                          <span className={cn('h-2 w-2 rounded-full', c.dotClass)} />
+                          {KIND_LABEL[c.kind]}
                         </span>
                       </TableCell>
                       <TableCell className="text-xs">
-                        {e.isRecurring
-                          ? `${e.frequency.replace('_', ' ')} · ${e.occurrenceNo}/${e.occurrenceTotal}`
-                          : 'One-time'}
+                        {/* Events: recurrence. Everything else: company + plan. */}
+                        {(c.kind === 'event' ? c.details.slice(1, 3) : c.details.slice(0, 2))
+                          .map(([, value]) => value)
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {e.amount !== null ? (
-                          formatCurrencyPaise(e.amount)
+                      <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
+                        {c.amount !== null ? (
+                          formatCurrencyPaise(c.amount)
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
                       <TableCell>
-                        {statusBadge(effectiveEventStatus(e, isoToday()))}
+                        <Badge variant={STATUS_VARIANT[c.status] ?? 'secondary'}>{c.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {e.status === 'pending' && (
+                        {c.kind === 'event' && !c.isDone && (
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={(ev) => {
                               ev.stopPropagation();
-                              markComplete(e.id);
+                              markComplete(c.id);
                             }}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -733,6 +972,30 @@ export const CalendarPage = () => {
                   ))}
                 </TableBody>
               </Table>
+            )}
+            {listChips.length > listLimit && (
+              <div className="border-t p-3 text-center">
+                <Button variant="outline" size="sm" onClick={() => setListLimit(listLimit + 100)}>
+                  Show 100 more ({listChips.length - listLimit} left)
+                </Button>
+              </div>
+            )}
+            {listChips.length > 0 && (
+              <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-card px-4 py-3 text-sm">
+                <span className="text-muted-foreground">
+                  {checkedChips.length > 0
+                    ? `${checkedChips.length} of ${listChips.length} selected`
+                    : `All ${listChips.length} entries · tick rows to total only those`}
+                </span>
+                <span className="flex flex-wrap gap-x-6 font-semibold tabular-nums">
+                  <span>Total payments: {formatCurrencyPaise(totals.payments)}</span>
+                  {totals.receipts > 0 && (
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      Total receipts: {formatCurrencyPaise(totals.receipts)}
+                    </span>
+                  )}
+                </span>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -912,7 +1175,7 @@ const CalendarGrid = ({
                     {cellChips.map((c) => {
                       const hasAmount = c.amount !== null && c.amount > 0;
                       const amountStr = hasAmount
-                        ? formatCurrencyCompactPaise(c.amount as number)
+                        ? formatCurrencyPaise(c.amount as number)
                         : null;
                       const primary = hasAmount
                         ? amountStr!
@@ -1426,7 +1689,7 @@ const ChipPopup = ({
   const isEvent = chip.kind === 'event';
   return (
     <Dialog open={Boolean(chip)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <span
@@ -1436,11 +1699,9 @@ const ChipPopup = ({
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {KIND_LABEL[chip.kind]}
             </span>
-            {chip.isDone && (
-              <Badge variant="secondary" className="ml-auto">
-                Done
-              </Badge>
-            )}
+            <Badge variant={STATUS_VARIANT[chip.status] ?? 'secondary'} className="mr-6">
+              {chip.status}
+            </Badge>
           </div>
           <DialogTitle className="mt-1 text-2xl leading-tight">
             {chip.title}
@@ -1450,7 +1711,7 @@ const ChipPopup = ({
           )}
         </DialogHeader>
 
-        <div className="grid grid-cols-2 gap-4 py-2">
+        <div className="grid grid-cols-2 gap-4 rounded-lg bg-muted/50 p-3">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               Date
@@ -1468,6 +1729,25 @@ const ChipPopup = ({
             </div>
           </div>
         </div>
+
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {chip.details
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div
+                key={label}
+                className={cn(
+                  'min-w-0',
+                  ['Notes', 'Paid', 'Received'].includes(label) && 'col-span-2',
+                )}
+              >
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm">{value}</dd>
+              </div>
+            ))}
+        </dl>
 
         {/* "Also on this day" — every other chip sharing the same date. */}
         {siblings.length > 0 && (

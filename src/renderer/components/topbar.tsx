@@ -1,5 +1,6 @@
 import { Moon, Sun, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Button } from './ui/button';
+import { PeriodDialog } from './period-dialog';
 import { useTheme } from './theme-provider';
 import { useRouter } from '@/lib/router';
 
@@ -67,6 +68,7 @@ export const Topbar = ({ sidebarCollapsed, onToggleSidebar }: Props) => {
         <h1 className="text-lg font-semibold tracking-tight">{titleFor(route.name)}</h1>
       </div>
       <div className="flex items-center gap-2 no-drag">
+        <PeriodDialog />
         {(route.name === 'dashboard' || route.name === 'policies') && (
           <Button size="sm" onClick={() => navigate('/policies/new')}>
             <Plus className="h-4 w-4" />

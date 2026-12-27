@@ -275,7 +275,7 @@ const CalendarHelp = () => (
         </li>
         <li>
           <strong>List</strong> — sortable/filterable table by category, status
-          or date.
+          or date. Tick rows to total their amounts at the bottom.
         </li>
       </ul>
     </section>

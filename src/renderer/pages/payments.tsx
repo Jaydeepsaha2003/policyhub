@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { DateInputDMY } from '@/components/ui/date-input-dmy';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableEmpty } from '@/components/ui/table';
-import { Download, FileDown, FileUp, Loader2, Pencil } from 'lucide-react';
+import { Download, FileDown, FileUp, Loader2, Pencil, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { MarkPaidDialog } from './mark-paid-dialog';
 import { EditPaymentDialog, type EditablePayment } from './edit-payment-dialog';
 import { useRouter } from '@/lib/router';
+import { usePeriod } from '@/lib/period';
 import { MultiSelectFilter } from '@/components/multi-select-filter';
 
 type Row = {
@@ -34,6 +35,7 @@ type Row = {
   paymentSource: string | null;
   paymentSourceName: string | null;
   receiptNo: string | null;
+  notes?: string | null;
   penaltyAmount: number;
   lateFee: number;
 };
@@ -51,6 +53,7 @@ type MfRow = {
   paymentSource: string | null;
   paymentSourceName: string | null;
   receiptNo: string | null;
+  notes?: string | null;
   folioNo: string;
   accountHolder: string;
   provider: string;
@@ -75,6 +78,11 @@ const statusBadge = (s: 'pending' | 'paid' | 'overdue') =>
     <Badge variant="warning">Pending</Badge>
   );
 
+// Drawing every installment at once made each filter click take ~1s.
+const PAGE_SIZE = 100;
+
+const dash = <span className="text-muted-foreground/50">—</span>;
+
 export const PaymentsPage = () => {
   const { navigate } = useRouter();
   // Filters are persisted in sessionStorage under this key so that
@@ -91,8 +99,6 @@ export const PaymentsPage = () => {
     companies?: string[];
     holders?: string[];
     policyIds?: string[];
-    from?: string;
-    to?: string;
   };
   const readStored = (): StoredFilters => {
     try {
@@ -112,8 +118,11 @@ export const PaymentsPage = () => {
   const [companiesSel, setCompaniesSel] = useState<string[]>(stored.companies ?? []);
   const [holdersSel, setHoldersSel] = useState<string[]>(stored.holders ?? []);
   const [policyIds, setPolicyIds] = useState<string[]>(stored.policyIds ?? []);
-  const [from, setFrom] = useState(stored.from ?? '');
-  const [to, setTo] = useState(stored.to ?? '');
+  const { from, to, setFrom, setTo } = usePeriod();
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    setPage(0);
+  }, [statuses, types, companiesSel, holdersSel, policyIds, from, to]);
 
   // Snapshot every filter change back to sessionStorage. Only the
   // filter inputs are persisted — the data itself is always reloaded
@@ -128,14 +137,12 @@ export const PaymentsPage = () => {
           companies: companiesSel,
           holders: holdersSel,
           policyIds,
-          from,
-          to,
         }),
       );
     } catch {
       /* ignore */
     }
-  }, [statuses, types, companiesSel, holdersSel, policyIds, from, to]);
+  }, [statuses, types, companiesSel, holdersSel, policyIds]);
   const [markId, setMarkId] = useState<string | null>(null);
   const [markKind, setMarkKind] = useState<'policy' | 'mutual_fund'>('policy');
   const [markDefault, setMarkDefault] = useState(0);
@@ -243,8 +250,6 @@ export const PaymentsPage = () => {
 
   // Dimension names used by `matches` to skip the filter being computed.
   type FilterDim =
-    | 'status'
-    | 'type'
     | 'company'
     | 'holder'
     | 'policyId'
@@ -255,9 +260,9 @@ export const PaymentsPage = () => {
   // filter EXCEPT the one named in `except` — used to compute the
   // option list each dropdown should show (Excel-style narrowing).
   const matches = (r: FilterRow, except: FilterDim | null): boolean => {
-    if (except !== 'status' && statuses.length > 0 && !statuses.includes(r.status))
+    if (statuses.length > 0 && !statuses.includes(r.status))
       return false;
-    if (except !== 'type' && types.length > 0 && !types.includes(r.kind))
+    if (types.length > 0 && !types.includes(r.kind))
       return false;
     if (
       except !== 'company' &&
@@ -289,35 +294,25 @@ export const PaymentsPage = () => {
 
   // Each dropdown's available values: filterRows narrowed by every
   // OTHER active filter, then collected. Used as the option set the
-  // checkbox dropdown shows.
-  const statusOptions = useMemo(
-    () => uniq(filterRows.filter((r) => matches(r, 'status')).map((r) => r.status)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterRows, types, companiesSel, holdersSel, policyIds, from, to],
-  );
-  const typeOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of filterRows) {
-      if (matches(r, 'type')) set.add(r.kind);
-    }
-    return Array.from(set);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterRows, statuses, companiesSel, holdersSel, policyIds, from, to]);
+  // checkbox dropdown shows. Selected values always stay listed, even when
+  // another filter leaves them with no rows, so they can be unticked.
   const companies = useMemo(
     () =>
-      uniq(
-        filterRows.filter((r) => matches(r, 'company')).map((r) => r.company),
-      ),
+      uniq([
+        ...companiesSel,
+        ...filterRows.filter((r) => matches(r, 'company')).map((r) => r.company),
+      ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterRows, statuses, types, holdersSel, policyIds, from, to],
+    [filterRows, statuses, types, companiesSel, holdersSel, policyIds, from, to],
   );
   const holders = useMemo(
     () =>
-      uniq(
-        filterRows.filter((r) => matches(r, 'holder')).map((r) => r.holder),
-      ),
+      uniq([
+        ...holdersSel,
+        ...filterRows.filter((r) => matches(r, 'holder')).map((r) => r.holder),
+      ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterRows, statuses, types, companiesSel, policyIds, from, to],
+    [filterRows, statuses, types, companiesSel, holdersSel, policyIds, from, to],
   );
   // Visible policies for the Policy dropdown — narrowed by every other
   // active filter. MF rows have policyId=null so they're naturally
@@ -332,48 +327,6 @@ export const PaymentsPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filterRows, statuses, types, companiesSel, holdersSel, from, to],
   );
-
-  // Defensive auto-reset: drop selected values that are no longer in
-  // the dataset (because *other* filters narrowed them out). Prevents
-  // the table from going silently empty due to stale selections.
-  //
-  // IMPORTANT: skip until the first data load is complete. On mount
-  // we restore filters from sessionStorage *synchronously* but the
-  // dataset itself loads asynchronously — without this guard, the
-  // option arrays start empty and the auto-reset wipes the restored
-  // filters before the data ever arrives.
-  const dataLoaded = filterRows.length > 0;
-  const pruneTo = (
-    selected: string[],
-    valid: string[] | Set<string>,
-    setter: (next: string[]) => void,
-  ) => {
-    if (selected.length === 0) return;
-    const validSet = Array.isArray(valid) ? new Set(valid) : valid;
-    const kept = selected.filter((v) => validSet.has(v));
-    if (kept.length !== selected.length) setter(kept);
-  };
-
-  useEffect(() => {
-    if (!dataLoaded) return;
-    pruneTo(companiesSel, companies, setCompaniesSel);
-  }, [companies, companiesSel, dataLoaded]);
-  useEffect(() => {
-    if (!dataLoaded) return;
-    pruneTo(holdersSel, holders, setHoldersSel);
-  }, [holders, holdersSel, dataLoaded]);
-  useEffect(() => {
-    if (!dataLoaded) return;
-    pruneTo(statuses, statusOptions, setStatuses);
-  }, [statusOptions, statuses, dataLoaded]);
-  useEffect(() => {
-    if (!dataLoaded) return;
-    pruneTo(types, typeOptions, setTypes);
-  }, [typeOptions, types, dataLoaded]);
-  useEffect(() => {
-    if (!dataLoaded) return;
-    pruneTo(policyIds, policyOptionIds, setPolicyIds);
-  }, [policyOptionIds, policyIds, dataLoaded]);
 
   // Unified list with kind discriminator. Filters apply across both
   // sources. Sort by due date ASC so the oldest installment is at the
@@ -450,6 +403,12 @@ export const PaymentsPage = () => {
     to,
     todayIso,
   ]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageStart = safePage * PAGE_SIZE;
+
+  const mfOnly = types.length === 1 && types[0] === 'mutual_fund';
 
   const anyFilterActive =
     statuses.length > 0 ||
@@ -610,23 +569,30 @@ export const PaymentsPage = () => {
     }
   };
 
+  const exportButtons = [
+    { label: 'Download template', icon: FileDown, busy: downloading, onClick: downloadTemplate },
+    { label: 'Upload filled template', icon: FileUp, busy: importing, onClick: uploadTemplate },
+    { label: 'Export to Excel', icon: Download, busy: exportingXlsx, onClick: exportXlsx },
+  ];
+
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 p-4">
+    // Fills the window (minus the 3.5rem topbar + 3rem page padding) so only
+    // the table scrolls; short windows fall back to scrolling the page.
+    <div className="flex h-[calc(100vh-6.5rem)] min-h-[34rem] flex-col gap-3">
+      <Card className="shrink-0">
+        <CardContent className="flex flex-wrap items-center gap-2 p-3">
           <MultiSelectFilter
             title="Status"
             emptyLabel="All status"
-            triggerClassName="w-36"
+            triggerClassName="w-32"
             options={[
               { value: 'pending', label: 'Pending' },
               { value: 'overdue', label: 'Overdue' },
               { value: 'paid', label: 'Paid' },
-            ].filter((o) => statusOptions.includes(o.value))}
+            ]}
             selected={statuses}
             onChange={setStatuses}
           />
-
           <MultiSelectFilter
             title="Type"
             emptyLabel="Policy + MF"
@@ -634,47 +600,34 @@ export const PaymentsPage = () => {
             options={[
               { value: 'policy', label: 'Policy' },
               { value: 'mutual_fund', label: 'Mutual fund' },
-            ].filter((o) => typeOptions.includes(o.value))}
+            ]}
             selected={types}
             onChange={setTypes}
           />
-
           <MultiSelectFilter
-            title={
-              types.length === 1 && types[0] === 'mutual_fund'
-                ? 'Provider'
-                : 'Company / Provider'
-            }
-            emptyLabel={
-              types.length === 1 && types[0] === 'mutual_fund'
-                ? 'All providers'
-                : types.length === 1 && types[0] === 'policy'
-                  ? 'All companies'
-                  : 'All companies'
-            }
-            triggerClassName="w-48"
+            title={mfOnly ? 'Provider' : 'Company / Provider'}
+            emptyLabel={mfOnly ? 'All providers' : 'All companies'}
+            triggerClassName="w-44"
             options={companies.map((c) => ({ value: c, label: c }))}
             selected={companiesSel}
             onChange={setCompaniesSel}
           />
-
           <MultiSelectFilter
             title="Holder"
             emptyLabel="All holders"
-            triggerClassName="w-48"
+            triggerClassName="w-44"
             options={holders.map((h) => ({ value: h, label: h }))}
             selected={holdersSel}
             onChange={setHoldersSel}
           />
-
-          {/* Hidden when MF Only is the sole type since policies don't apply. */}
-          {!(types.length === 1 && types[0] === 'mutual_fund') && (
+          {/* Policies don't apply when only mutual funds are shown. */}
+          {!mfOnly && (
             <MultiSelectFilter
               title="Policy"
               emptyLabel="All policies"
-              triggerClassName="w-64"
+              triggerClassName="w-52"
               options={policies
-                .filter((p) => policyOptionIds.has(p.id))
+                .filter((p) => policyOptionIds.has(p.id) || policyIds.includes(p.id))
                 .map((p) => ({
                   value: p.id,
                   label: `${p.policyNo} — ${p.policyHolder}`,
@@ -683,77 +636,54 @@ export const PaymentsPage = () => {
               onChange={setPolicyIds}
             />
           )}
-
           <DateInputDMY
             value={from}
-            onChange={(iso) => setFrom(iso)}
-            className="w-44"
-            placeholder="From (DD-MM-YYYY)"
+            onChange={setFrom}
+            className="w-36"
+            placeholder="From date"
+            aria-label="From date"
           />
           <DateInputDMY
             value={to}
-            onChange={(iso) => setTo(iso)}
-            className="w-44"
-            placeholder="To (DD-MM-YYYY)"
+            onChange={setTo}
+            className="w-36"
+            placeholder="To date"
+            aria-label="To date"
           />
-
           {anyFilterActive && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" />
               Clear filters
             </Button>
           )}
-
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={downloadTemplate} disabled={downloading}>
-              {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-              Download template
-            </Button>
-            <Button variant="outline" size="sm" onClick={uploadTemplate} disabled={importing}>
-              {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-              Upload filled template
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exportXlsx}
-              disabled={exportingXlsx}
-            >
-              {exportingXlsx ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              Export to Excel
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
       {/* Filter-aware totals — combined policy premium + MF SIP installments. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid shrink-0 grid-cols-3 gap-3 lg:grid-cols-5">
         <SummaryTile
-          label="Total installments"
-          value={String(summary.total)}
-          sub={`Expected ${formatCurrencyPaise(summary.expectedAmount)}`}
-        />
-        <SummaryTile
-          label="Pending"
-          value={String(summary.dueCount)}
-          sub={formatCurrencyPaise(summary.dueAmount)}
-          tone="warning"
+          label="Expected"
+          value={formatCurrencyPaise(summary.expectedAmount)}
+          sub={`${summary.total} installment(s)`}
         />
         <SummaryTile
           label="Overdue"
-          value={String(summary.overdueCount)}
-          sub={formatCurrencyPaise(summary.overdueAmount)}
+          value={formatCurrencyPaise(summary.overdueAmount)}
+          sub={`${summary.overdueCount} installment(s)`}
           tone="danger"
         />
         <SummaryTile
-          label="Paid (premium + fees)"
+          label="Pending"
+          value={formatCurrencyPaise(summary.dueAmount)}
+          sub={`${summary.dueCount} installment(s)`}
+          tone="warning"
+        />
+        <SummaryTile
+          label="Paid incl. fees"
           value={formatCurrencyPaise(summary.paidTotal)}
           sub={
             summary.paidFees > 0
-              ? `Premium ${formatCurrencyPaise(summary.paidPremium)} · ${summary.paidCount} installment(s)`
+              ? `${summary.paidCount} installment(s) · Premium ${formatCurrencyPaise(summary.paidPremium)}`
               : `${summary.paidCount} installment(s)`
           }
           tone="success"
@@ -769,285 +699,201 @@ export const PaymentsPage = () => {
         />
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          {filtered.length === 0 ? (
-            <TableEmpty>No payments match these filters.</TableEmpty>
-          ) : (
-            // Single scroll container — pass max-h to the Table's own
-            // wrapper so the horizontal scrollbar always sits at the
-            // bottom of the visible viewport (not at the bottom of the
-            // table's natural height, which would be off-screen for
-            // long result sets).
-            //
-            // [&_td]:whitespace-nowrap → every cell stays on one line so
-            //   long values like "HDFC Bank · …1234" don't wrap and
-            //   bloat row height.
-            // [&_th]:whitespace-nowrap → same for headers.
-            // The action column at the right edge is sticky so Mark paid
-            // / Edit are always visible regardless of horizontal scroll —
-            // see the right-0 + shadow classes on that header + cell.
-            <Table
-              wrapperClassName="max-h-[65vh]"
-              className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"
-            >
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Policy / Folio</TableHead>
-                  <TableHead>Holder</TableHead>
-                  <TableHead>#</TableHead>
-                  <TableHead>Due</TableHead>
-                  <TableHead className="text-right">Expected</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Paid on</TableHead>
-                  <TableHead className="text-right">Paid amount</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Ref no</TableHead>
-                  <TableHead className="text-right">GST + late fee</TableHead>
-                  <TableHead>Company / Provider</TableHead>
-                  <TableHead className="sticky right-0 z-10 bg-background text-right shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.5)]" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((r) => {
-                  if (r.kind === 'policy') {
-                    const p = policyMap.get(r.policyId);
-                    return (
-                      <TableRow
-                        key={`p-${r.id}`}
-                        className="cursor-pointer"
-                        onClick={() => navigate(`/policies/${r.policyId}`)}
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+          <div className="text-sm font-semibold">
+            Installments
+            <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
+              {filtered.length === 0
+                ? 'None'
+                : `${pageStart + 1}–${Math.min(pageStart + PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {exportButtons.map(({ label, icon: Icon, busy, onClick }) => (
+              <Button key={label} variant="outline" size="sm" onClick={onClick} disabled={busy}>
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <TableEmpty>No payments match these filters.</TableEmpty>
+        ) : (
+          // key: each page starts scrolled to the top.
+          <Table
+            key={safePage}
+            wrapperClassName="min-h-0 flex-1"
+            className="whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3"
+          >
+            <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_hsl(var(--border))]">
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Policy / Folio</TableHead>
+                <TableHead>Holder</TableHead>
+                <TableHead className="text-right">Inst.</TableHead>
+                <TableHead>Due date</TableHead>
+                <TableHead className="text-right">Expected</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead>Paid from</TableHead>
+                <TableHead className="text-right">GST + late fee</TableHead>
+                <TableHead className="sticky right-0 bg-muted">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.slice(pageStart, pageStart + PAGE_SIZE).map((r) => {
+                const isPolicy = r.kind === 'policy';
+                const p = isPolicy ? policyMap.get(r.policyId) : undefined;
+                const fees = isPolicy ? r.penaltyAmount + r.lateFee : 0;
+                const paidFrom = r.paymentSource ?? r.paymentMethod;
+                return (
+                  <TableRow
+                    key={`${r.kind}-${r.id}`}
+                    className="group cursor-pointer hover:bg-muted"
+                    onClick={() =>
+                      navigate(
+                        isPolicy ? `/policies/${r.policyId}` : `/mutual-funds/${r.mutualFundId}`,
+                      )
+                    }
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-2 font-medium">
+                        {isPolicy ? p?.policyNo ?? '—' : r.folioNo}
+                        {!isPolicy && (
+                          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                            MF
+                          </Badge>
+                        )}
+                      </div>
+                      <div
+                        className="max-w-[16rem] truncate text-xs text-muted-foreground"
+                        title={isPolicy ? p?.companyName : `${r.provider} · ${r.schemeName}`}
                       >
-                        <TableCell>
-                          <Badge variant="secondary">Policy</Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">{p?.policyNo ?? '—'}</TableCell>
-                        <TableCell>{p?.policyHolder ?? '—'}</TableCell>
-                        <TableCell>{r.installmentNo}</TableCell>
-                        <TableCell>{formatDate(r.dueDate)}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrencyPaise(r.expectedAmount)}
-                        </TableCell>
-                        <TableCell>{statusBadge(r.status)}</TableCell>
-                        <TableCell>
-                          {r.paidDate ? (
-                            formatDate(r.paidDate)
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
+                        {isPolicy ? p?.companyName ?? '—' : `${r.provider} · ${r.schemeName}`}
+                      </div>
+                    </TableCell>
+                    <TableCell>{isPolicy ? p?.policyHolder ?? '—' : r.accountHolder}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                      {r.installmentNo}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{formatDate(r.dueDate)}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatCurrencyPaise(r.expectedAmount)}
+                    </TableCell>
+                    <TableCell>{statusBadge(r.status)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {r.paidAmount === null && !r.paidDate ? (
+                        dash
+                      ) : (
+                        <>
+                          <div className="font-medium">{formatCurrencyPaise(r.paidAmount)}</div>
+                          <div className="text-xs text-muted-foreground">{formatDate(r.paidDate)}</div>
+                        </>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {!paidFrom && !r.paymentSourceName && !r.receiptNo ? (
+                        dash
+                      ) : (
+                        <>
+                          <div>{[paidFrom, r.paymentSourceName].filter(Boolean).join(' · ')}</div>
+                          {r.receiptNo && (
+                            <div className="text-xs text-muted-foreground">Ref {r.receiptNo}</div>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {r.paidAmount !== null ? (
-                            formatCurrencyPaise(r.paidAmount)
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {r.paymentSource || r.paymentSourceName ? (
-                            <div className="text-xs">
-                              <div>{r.paymentSource ?? '—'}</div>
-                              {r.paymentSourceName && (
-                                <div className="text-muted-foreground">
-                                  {r.paymentSourceName}
-                                </div>
-                              )}
-                            </div>
-                          ) : r.paymentMethod ? (
-                            <span className="text-xs">{r.paymentMethod}</span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {r.receiptNo || <span className="text-muted-foreground">—</span>}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {r.penaltyAmount + r.lateFee > 0 ? (
-                            formatCurrencyPaise(r.penaltyAmount + r.lateFee)
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {p?.companyName ?? (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="sticky right-0 z-10 bg-background text-right shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.5)]">
-                          <div className="flex items-center justify-end gap-1">
-                            {r.status === 'paid' ? (
-                              // Already paid — show the button disabled so
-                              // the column width stays steady across rows.
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled
-                                className="opacity-40"
-                                title="Already paid"
-                              >
-                                Mark paid
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMarkKind('policy');
-                                  setMarkDefault(r.expectedAmount / 100);
-                                  setMarkId(r.id);
-                                }}
-                              >
-                                Mark paid
-                              </Button>
-                            )}
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Edit payment"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditKind('policy');
-                                setEditRow({
-                                  id: r.id,
-                                  installmentNo: r.installmentNo,
-                                  dueDate: r.dueDate,
-                                  expectedAmount: r.expectedAmount,
-                                  status: r.status,
-                                  paidDate: r.paidDate,
-                                  paidAmount: r.paidAmount,
-                                  paymentMethod: r.paymentMethod,
-                                  paymentSource: r.paymentSource,
-                                  paymentSourceName: r.paymentSourceName,
-                                  receiptNo: r.receiptNo,
-                                  penaltyAmount: r.penaltyAmount,
-                                  lateFee: r.lateFee,
-                                  notes: null,
-                                });
-                              }}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  }
-                  // Mutual fund SIP row.
-                  return (
-                    <TableRow
-                      key={`m-${r.id}`}
-                      className="cursor-pointer"
-                      onClick={() => navigate(`/mutual-funds/${r.mutualFundId}`)}
-                    >
-                      <TableCell>
-                        <Badge>Mutual Fund</Badge>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <div>{r.folioNo}</div>
-                        <div className="text-xs text-muted-foreground">{r.schemeName}</div>
-                      </TableCell>
-                      <TableCell>{r.accountHolder}</TableCell>
-                      <TableCell>{r.installmentNo}</TableCell>
-                      <TableCell>{formatDate(r.dueDate)}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatCurrencyPaise(r.expectedAmount)}
-                      </TableCell>
-                      <TableCell>{statusBadge(r.status)}</TableCell>
-                      <TableCell>
-                        {r.paidDate ? (
-                          formatDate(r.paidDate)
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {r.paidAmount !== null ? (
-                          formatCurrencyPaise(r.paidAmount)
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {r.paymentMethod || (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {r.receiptNo || <span className="text-muted-foreground">—</span>}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground">—</TableCell>
-                      <TableCell>{r.provider}</TableCell>
-                      <TableCell className="sticky right-0 z-10 bg-background text-right shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.5)]">
-                        <div className="flex items-center justify-end gap-1">
-                          {r.status === 'paid' ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled
-                              className="opacity-40"
-                              title="Already paid"
-                            >
-                              Mark paid
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setMarkKind('mutual_fund');
-                                setMarkDefault(r.expectedAmount / 100);
-                                setMarkDebit({
-                                  bank: r.debitBankName,
-                                  accountNo: r.debitAccountNo,
-                                });
-                                setMarkId(r.id);
-                              }}
-                            >
-                              Mark paid
-                            </Button>
-                          )}
+                        </>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {fees > 0 ? formatCurrencyPaise(fees) : dash}
+                    </TableCell>
+                    <TableCell className="sticky right-0 z-10 bg-card shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.12)] dark:shadow-[-6px_0_8px_-4px_rgba(0,0,0,0.5)] group-hover:bg-muted">
+                      <div className="flex items-center justify-end gap-1">
+                        {r.status !== 'paid' && (
                           <Button
-                            size="icon"
-                            variant="ghost"
-                            title="Edit SIP installment"
+                            size="sm"
+                            variant="outline"
+                            className="h-7"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setEditKind('mutual_fund');
-                              // MF rows don't carry GST/late fee; pass 0
-                              // so the EditablePayment shape stays valid.
-                              setEditRow({
-                                id: r.id,
-                                installmentNo: r.installmentNo,
-                                dueDate: r.dueDate,
-                                expectedAmount: r.expectedAmount,
-                                status: r.status,
-                                paidDate: r.paidDate,
-                                paidAmount: r.paidAmount,
-                                paymentMethod: r.paymentMethod,
-                                paymentSource: r.paymentSource,
-                                paymentSourceName: r.paymentSourceName,
-                                receiptNo: r.receiptNo,
-                                penaltyAmount: 0,
-                                lateFee: 0,
-                                notes: null,
-                              });
+                              setMarkKind(r.kind);
+                              setMarkDefault(r.expectedAmount / 100);
+                              if (!isPolicy) {
+                                setMarkDebit({ bank: r.debitBankName, accountNo: r.debitAccountNo });
+                              }
+                              setMarkId(r.id);
                             }}
                           >
-                            <Pencil className="h-4 w-4" />
+                            Mark paid
                           </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+                        )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          title="Edit payment"
+                          aria-label="Edit payment"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditKind(r.kind);
+                            setEditRow({
+                              id: r.id,
+                              installmentNo: r.installmentNo,
+                              dueDate: r.dueDate,
+                              expectedAmount: r.expectedAmount,
+                              status: r.status,
+                              paidDate: r.paidDate,
+                              paidAmount: r.paidAmount,
+                              paymentMethod: r.paymentMethod,
+                              paymentSource: r.paymentSource,
+                              paymentSourceName: r.paymentSourceName,
+                              receiptNo: r.receiptNo,
+                              // MF rows don't carry GST / late fee.
+                              penaltyAmount: isPolicy ? r.penaltyAmount : 0,
+                              lateFee: isPolicy ? r.lateFee : 0,
+                              notes: r.notes ?? null,
+                            });
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+
+        {pageCount > 1 && (
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-2 text-xs text-muted-foreground">
+            <span className="tabular-nums">
+              Page {safePage + 1} of {pageCount}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7"
+              disabled={safePage === 0}
+              onClick={() => setPage(safePage - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage(safePage + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
       </Card>
 
       <MarkPaidDialog
@@ -1131,14 +977,14 @@ const SummaryTile = ({
           ? 'text-emerald-600 dark:text-emerald-400'
           : 'text-foreground';
   return (
-    <div className="rounded-md border bg-card p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="rounded-lg border bg-card px-4 py-3">
+      <div className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
-      <div className={`mt-1 text-2xl font-semibold tabular-nums ${valueColor}`}>
+      <div className={`mt-0.5 text-xl font-semibold tabular-nums ${valueColor}`}>
         {value}
       </div>
-      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+      <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums" title={sub}>
         {sub}
       </div>
     </div>

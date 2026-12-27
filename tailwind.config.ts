@@ -11,6 +11,8 @@ const config: Config = {
       screens: { '2xl': '1400px' },
     },
     extend: {
+      // Stays readable when styles.css shrinks the root size on laptops.
+      fontSize: { xs: ['max(0.75rem, 11px)', '1rem'] },
       fontFamily: {
         sans: [
           'Inter',

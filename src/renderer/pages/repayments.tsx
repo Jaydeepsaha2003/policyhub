@@ -44,6 +44,7 @@ import {
 import { Plus, FileDown, FileUp, Loader2, Trash2, AlertTriangle, Pencil } from 'lucide-react';
 import { EditRepaymentDialog, type EditableRepayment } from './edit-repayment-dialog';
 import { toast } from 'sonner';
+import { usePeriod } from '@/lib/period';
 import { formatCurrencyPaise, formatDate, isoToday } from '@/lib/utils';
 
 type Repayment = {
@@ -98,8 +99,7 @@ export const RepaymentsPage = () => {
   const [policyId, setPolicyId] = useState<string>('all');
   const [companyFilter, setCompanyFilter] = useState<string>('all');
   const [holderFilter, setHolderFilter] = useState<string>('all');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const { from, to, setFrom, setTo } = usePeriod();
   const [downloading, setDownloading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [addOpen, setAddOpen] = useState(false);

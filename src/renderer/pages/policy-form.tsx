@@ -438,7 +438,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
 
   // Field sections, rendered conditionally based on layout (wizard vs tabs).
   const basicSection = (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <Field label="Policy no" required error={errs.policyNo?.message}>
         <Input {...reg('policyNo')} />
       </Field>
@@ -492,7 +492,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
           account fields below matter. No premium installments will be generated.
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Field
           label={`Premium amount (₹)${isMatured ? ' — optional for matured' : ''}`}
           required={!isMatured}
@@ -523,7 +523,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
         <Field
           label="Yearly total premium (₹)"
           error={errs.yearlyTotalPremium?.message}
-          hint="Auto-calculated from premium amount × payment mode"
+          hint="Auto-calculated from premium × mode"
         >
           <Input
             type="number"
@@ -614,8 +614,8 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
         </Field>
       </div>
 
-      <Card className="border-dashed bg-muted/20">
-        <CardHeader className="pb-3 flex flex-row items-start justify-between gap-2">
+      <Card className="bg-muted/30 shadow-none">
+        <CardHeader className="flex p-4 pb-3 flex-row items-start justify-between gap-2">
           <div>
             <CardTitle className="text-sm">Maturity details</CardTitle>
             <CardDescription>
@@ -642,8 +642,8 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
             </Button>
           )}
         </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="p-4 pt-0">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Field label="Maturity type" required error={errs.maturityType?.message}>
               <Select
                 value={watched.maturityType}
@@ -686,7 +686,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               Maturity payout account
             </Label>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <Field label="Bank name">
                 <Input {...reg('maturityBankName')} placeholder="HDFC Bank" />
               </Field>
@@ -714,6 +714,8 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
         </CardContent>
       </Card>
 
+      {/* Edit mode shows the real schedule in the timeline alongside. */}
+      {mode === 'create' && (
       <Card className="border-dashed">
         <CardHeader>
           <CardTitle className="text-sm">Installment preview (first 6)</CardTitle>
@@ -744,6 +746,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
           </Table>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 
@@ -841,15 +844,9 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
     return (
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <Card>
-          <CardHeader>
-            <CardTitle>Edit policy</CardTitle>
-            <CardDescription>
-              Premium installments are auto-generated for the full premium payment term.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <Tabs defaultValue="basic">
-              <TabsList>
+              <TabsList className="h-auto flex-wrap justify-start">
                 <TabsTrigger value="basic">Basic info</TabsTrigger>
                 <TabsTrigger value="premium">Premium & dates</TabsTrigger>
                 <TabsTrigger value="nominee">Nominee & agent</TabsTrigger>
@@ -881,15 +878,16 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
           </CardContent>
         </Card>
 
-        <div className="flex justify-end gap-2">
+        <div className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-xl border bg-card p-3 shadow-sm">
           <Button
             variant="outline"
             type="button"
-            onClick={() =>
-              navigate(initial?.id ? `/policies/${initial.id}` : '/policies')
-            }
+            onClick={() => {
+              form.reset({ ...defaults, ...initial });
+              navigate(`/policies/${initial?.id}`); // resets the unsaved-changes flag
+            }}
           >
-            Cancel
+            Discard changes
           </Button>
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save changes'}

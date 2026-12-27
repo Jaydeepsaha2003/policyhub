@@ -250,7 +250,9 @@ export const DateInputDMY = React.forwardRef<HTMLInputElement, DateInputDMYProps
         }
       };
       const esc = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setOpen(false);
+        if (e.key !== 'Escape') return;
+        e.preventDefault(); // close the panel only, not the page behind it
+        setOpen(false);
       };
       document.addEventListener('mousedown', handler);
       document.addEventListener('keydown', esc);

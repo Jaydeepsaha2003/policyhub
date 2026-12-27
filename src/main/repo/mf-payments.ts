@@ -45,6 +45,7 @@ export const listAllMfPayments = (filters?: {
       paymentSource: mutualFundPayments.paymentSource,
       paymentSourceName: mutualFundPayments.paymentSourceName,
       receiptNo: mutualFundPayments.receiptNo,
+      notes: mutualFundPayments.notes,
       folioNo: mutualFunds.folioNo,
       accountHolder: mutualFunds.accountHolder,
       provider: mutualFunds.provider,

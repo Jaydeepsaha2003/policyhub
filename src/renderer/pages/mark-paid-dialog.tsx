@@ -28,6 +28,8 @@ type Props = {
   // for this specific installment if it came out of a different account.
   defaultDebitBank?: string | null;
   defaultDebitAccountNo?: string | null;
+  // Policy rows: account to pre-fill when the method is Auto-debit.
+  defaultDebitAccount?: string | null;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -41,6 +43,7 @@ export const MarkPaidDialog = ({
   kind = 'policy',
   defaultDebitBank,
   defaultDebitAccountNo,
+  defaultDebitAccount,
   onClose,
   onSaved,
 }: Props) => {
@@ -67,14 +70,14 @@ export const MarkPaidDialog = ({
         const tail = last4(defaultDebitAccountNo);
         setSourceName(tail ? `${defaultDebitBank} · …${tail}` : defaultDebitBank);
       } else {
-        setSourceName('');
+        setSourceName(defaultDebitAccount ?? '');
       }
       setPenalty('0');
       setLateFee('0');
       setReceipt('');
       setNotes('');
     }
-  }, [paymentId, defaultAmount, kind, defaultDebitBank, defaultDebitAccountNo]);
+  }, [paymentId, defaultAmount, kind, defaultDebitBank, defaultDebitAccountNo, defaultDebitAccount]);
 
   const submit = async () => {
     if (!paymentId) return;
@@ -120,6 +123,10 @@ export const MarkPaidDialog = ({
           paidDate,
           paidAmount: amt,
           paymentMethod,
+          ...(paymentMethod === 'Auto-debit' && {
+            paymentSource: 'Auto-debit',
+            paymentSourceName: sourceName.trim() || undefined,
+          }),
           penaltyAmount: Math.max(0, pen || 0),
           lateFee: Math.max(0, late || 0),
           receiptNo: receipt || undefined,
@@ -218,6 +225,17 @@ export const MarkPaidDialog = ({
                 </p>
               </div>
             </>
+          )}
+          {kind === 'policy' && paymentMethod === 'Auto-debit' && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="debit-account">Account details</Label>
+              <Input
+                id="debit-account"
+                value={sourceName}
+                onChange={(e) => setSourceName(e.target.value)}
+                placeholder="Bank name · account no"
+              />
+            </div>
           )}
           {kind === 'policy' && (
             <>

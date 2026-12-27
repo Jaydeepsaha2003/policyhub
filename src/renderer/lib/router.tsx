@@ -53,9 +53,22 @@ const parse = (hash: string): Route => {
   return { name: 'dashboard' };
 };
 
+// Detail / form pages and the list they belong to. back() returns to the
+// last list page visited (e.g. Calendar), falling back to this parent.
+const PARENT: Partial<Record<Route['name'], string>> = {
+  'policy-new': '/policies',
+  'policy-detail': '/policies',
+  'mutual-fund-new': '/mutual-funds',
+  'mutual-fund-detail': '/mutual-funds',
+  'calendar-new': '/calendar',
+  'calendar-detail': '/calendar',
+};
+
 const RouterContext = React.createContext<{
   route: Route;
   navigate: (path: string) => void;
+  canGoBack: boolean;
+  back: () => void;
 } | null>(null);
 
 export const RouterProvider = ({ children }: { children: React.ReactNode }) => {
@@ -76,8 +89,17 @@ export const RouterProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
 
+  const parent = PARENT[route.name];
+  const lastList = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!parent) lastList.current = window.location.hash || '#/';
+  }, [route, parent]);
+  const back = React.useCallback(() => {
+    if (parent) navigate(lastList.current ?? parent);
+  }, [parent, navigate]);
+
   return (
-    <RouterContext.Provider value={{ route, navigate }}>{children}</RouterContext.Provider>
+    <RouterContext.Provider value={{ route, navigate, canGoBack: Boolean(parent), back }}>{children}</RouterContext.Provider>
   );
 };
 

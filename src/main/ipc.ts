@@ -109,7 +109,7 @@ import {
   type Period,
 } from './repo/dashboard';
 import { format, addDays } from 'date-fns';
-import { closeDb, getDb, getDbPath } from './db';
+import { closeDb, getDb, getDbPath, getRawSqlite } from './db';
 import { policies, premiumPayments, reminderLog, settings as settingsTable } from '../shared/db/schema';
 
 const handle = <T>(channel: string, fn: (...args: any[]) => Promise<T> | T) => {
@@ -237,8 +237,8 @@ export const registerIpc = () => {
   handleMutate(IPC.paymentsMarkPaid, (input: any) => markPaid(input));
   handleMutate(
     IPC.paymentsMarkAllPaidUpTo,
-    (input: { policyId: string; upToDate: string; paymentMethod?: string }) =>
-      markAllPaidUpTo(input.policyId, input.upToDate, input.paymentMethod),
+    (input: { policyId: string; upToDate: string; paymentMethod?: string; debitAccount?: string }) =>
+      markAllPaidUpTo(input.policyId, input.upToDate, input.paymentMethod, input.debitAccount),
   );
   handleMutate(IPC.paymentsUpdate, (input: any) => updatePayment(input));
   handle(IPC.paymentsUpcoming, (limit?: number) => upcomingPremiums(limit ?? 10));
@@ -437,7 +437,8 @@ export const registerIpc = () => {
       filters: [{ name: 'SQLite database', extensions: ['db'] }],
     });
     if (canceled || !filePath) return { saved: false };
-    fs.copyFileSync(getDbPath(), filePath);
+    // Not a file copy: recent writes may still be in policies.db-wal.
+    await getRawSqlite().backup(filePath);
     return { saved: true, path: filePath };
   });
   handle(IPC.appImportDb, async () => {

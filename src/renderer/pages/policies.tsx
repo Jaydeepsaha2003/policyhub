@@ -30,7 +30,7 @@ type Policy = {
   status: 'active' | 'active_ppt_over' | 'matured' | 'lapsed' | 'surrendered';
 };
 
-const statusLabel = (s: Policy['status']): string => {
+export const statusLabel = (s: Policy['status']): string => {
   switch (s) {
     case 'active':
       return 'Active';
@@ -45,7 +45,7 @@ const statusLabel = (s: Policy['status']): string => {
   }
 };
 
-const statusVariant = (s: Policy['status']) => {
+export const statusVariant = (s: Policy['status']) => {
   switch (s) {
     case 'active':
       return 'success' as const;

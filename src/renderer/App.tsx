@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RouterProvider, useRouter } from './lib/router';
+import { PeriodProvider } from './lib/period';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './components/ui/alert-dialog';
 import { Sidebar } from './components/sidebar';
 import { Topbar } from './components/topbar';
 import { SetupWizard } from './pages/setup-wizard';
@@ -77,12 +88,61 @@ const Shell = ({ onSetupComplete }: { onSetupComplete: () => void }) => {
       return next;
     });
   };
+
+  // Esc on a detail / form page goes back to the list it was opened from.
+  const { route, canGoBack, back } = useRouter();
+  const mainRef = useRef<HTMLElement>(null);
+  const edited = useRef(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  useEffect(() => {
+    edited.current = false;
+    const main = mainRef.current;
+    if (!main) return;
+    const markEdited = () => {
+      edited.current = true;
+    };
+    // Selects, switches and the date picker don't fire native input events.
+    const onClick = (e: MouseEvent) => {
+      if (
+        (e.target as Element).closest(
+          '[role="combobox"],[role="switch"],[aria-label="Open calendar"]',
+        )
+      )
+        markEdited();
+    };
+    main.addEventListener('input', markEdited);
+    main.addEventListener('click', onClick, true);
+    return () => {
+      main.removeEventListener('input', markEdited);
+      main.removeEventListener('click', onClick, true);
+    };
+  }, [route]);
+
+  useEffect(() => {
+    if (!canGoBack) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+      // An open dialog / dropdown owns Esc.
+      if (
+        document.querySelector(
+          '[role="dialog"],[role="alertdialog"],[role="listbox"],[data-radix-popper-content-wrapper]',
+        )
+      )
+        return;
+      if (edited.current) setConfirmLeave(true);
+      else back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canGoBack, back]);
+
   return (
     <div className="flex h-screen w-screen overflow-hidden">
       <Sidebar collapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar sidebarCollapsed={collapsed} onToggleSidebar={toggle} />
-        <main className="flex-1 overflow-auto bg-background">
+        <main ref={mainRef} className="flex-1 overflow-auto bg-background">
           {/* Full-width content. The previous max-w-7xl (1280px) cap
               made wide tables (Payments, Policies, MFs) look cramped
               on big monitors. Removed; pages now fill the available
@@ -92,6 +152,20 @@ const Shell = ({ onSetupComplete }: { onSetupComplete: () => void }) => {
           </div>
         </main>
       </div>
+      <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this page?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Changes you haven't saved will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay</AlertDialogCancel>
+            <AlertDialogAction onClick={back}>Leave</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* onSetupComplete is unused here but kept for future re-checks */}
       <div className="hidden">{onSetupComplete.name}</div>
     </div>
@@ -134,7 +208,9 @@ export const App = () => {
 
   return (
     <RouterProvider>
-      <Shell onSetupComplete={() => setSetupComplete(true)} />
+      <PeriodProvider>
+        <Shell onSetupComplete={() => setSetupComplete(true)} />
+      </PeriodProvider>
     </RouterProvider>
   );
 };

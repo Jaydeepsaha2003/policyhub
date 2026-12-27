@@ -55,6 +55,8 @@ export const markPaid = (input: MarkPaidInput) => {
       penaltyAmount: rupeesToPaise(input.penaltyAmount ?? 0),
       lateFee: rupeesToPaise(input.lateFee ?? 0),
       paymentMethod: input.paymentMethod ?? null,
+      paymentSource: input.paymentSource ?? null,
+      paymentSourceName: input.paymentSourceName ?? null,
       receiptNo: input.receiptNo ?? null,
       notes: input.notes ?? null,
       updatedAt: new Date().toISOString(),
@@ -70,6 +72,7 @@ export const markAllPaidUpTo = (
   policyId: string,
   upToDate: string,
   paymentMethod?: string,
+  debitAccount?: string,
 ): number => {
   const sqlite = getRawSqlite();
   const stmt = sqlite.prepare(`
@@ -78,12 +81,20 @@ export const markAllPaidUpTo = (
            paid_date = due_date,
            paid_amount = expected_amount,
            payment_method = COALESCE(payment_method, ?),
+           payment_source = COALESCE(payment_source, ?),
+           payment_source_name = COALESCE(payment_source_name, ?),
            updated_at = CURRENT_TIMESTAMP
      WHERE policy_id = ?
        AND status IN ('pending', 'overdue')
        AND due_date <= ?
   `);
-  const info = stmt.run(paymentMethod ?? null, policyId, upToDate);
+  const info = stmt.run(
+    paymentMethod ?? null,
+    debitAccount ? 'Auto-debit' : null,
+    debitAccount ?? null,
+    policyId,
+    upToDate,
+  );
   return info.changes;
 };
 

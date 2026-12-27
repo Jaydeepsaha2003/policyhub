@@ -49,6 +49,7 @@ type PolicyHubApi = {
       policyId: string;
       upToDate: string;
       paymentMethod?: string;
+      debitAccount?: string;
     }) => Promise<number>;
     update: (input: any) => Promise<void>;
     upcoming: (limit?: number) => Promise<any[]>;

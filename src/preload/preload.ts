@@ -59,7 +59,7 @@ const api = {
     listByPolicy: (policyId: string) => invoke(IPC.paymentsListByPolicy, policyId),
     listAll: (filters?: unknown) => invoke(IPC.paymentsListAll, filters),
     markPaid: (input: unknown) => invoke(IPC.paymentsMarkPaid, input),
-    markAllPaidUpTo: (input: { policyId: string; upToDate: string; paymentMethod?: string }) =>
+    markAllPaidUpTo: (input: { policyId: string; upToDate: string; paymentMethod?: string; debitAccount?: string }) =>
       invoke<number>(IPC.paymentsMarkAllPaidUpTo, input),
     update: (input: unknown) => invoke(IPC.paymentsUpdate, input),
     upcoming: (limit?: number) => invoke(IPC.paymentsUpcoming, limit),

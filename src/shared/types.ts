@@ -101,6 +101,8 @@ export type MarkPaidInput = {
   paidDate: string;
   paidAmount: number;
   paymentMethod?: string;
+  paymentSource?: string;
+  paymentSourceName?: string;
   penaltyAmount?: number;
   lateFee?: number;
   receiptNo?: string;

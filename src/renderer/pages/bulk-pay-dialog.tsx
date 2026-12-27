@@ -27,21 +27,24 @@ type Props = {
   open: boolean;
   policyId: string;
   pending: Pending[];
+  defaultDebitAccount?: string | null;
   onClose: () => void;
   onSaved: () => void;
 };
 
-export const BulkPayDialog = ({ open, policyId, pending, onClose, onSaved }: Props) => {
+export const BulkPayDialog = ({ open, policyId, pending, defaultDebitAccount, onClose, onSaved }: Props) => {
   const [upToDate, setUpToDate] = useState(isoToday());
   const [method, setMethod] = useState('UPI');
+  const [account, setAccount] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
       setUpToDate(isoToday());
       setMethod('UPI');
+      setAccount(defaultDebitAccount ?? '');
     }
-  }, [open]);
+  }, [open, defaultDebitAccount]);
 
   const affected = useMemo(
     () =>
@@ -59,6 +62,7 @@ export const BulkPayDialog = ({ open, policyId, pending, onClose, onSaved }: Pro
         policyId,
         upToDate,
         paymentMethod: method,
+        debitAccount: method === 'Auto-debit' ? account.trim() || undefined : undefined,
       });
       toast.success(`Marked ${updated} installment(s) as paid`);
       onSaved();
@@ -111,6 +115,17 @@ export const BulkPayDialog = ({ open, policyId, pending, onClose, onSaved }: Pro
               Only applied where method is currently blank.
             </p>
           </div>
+          {method === 'Auto-debit' && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="bulk-debit-account">Account details</Label>
+              <Input
+                id="bulk-debit-account"
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
+                placeholder="Bank name · account no"
+              />
+            </div>
+          )}
         </div>
 
         <div className="rounded-md border bg-muted/30 p-3 text-sm">

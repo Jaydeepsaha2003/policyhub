@@ -60,7 +60,7 @@ type Installment = {
 };
 
 export const MutualFundDetailPage = ({ id }: { id: string }) => {
-  const { navigate } = useRouter();
+  const { navigate, back } = useRouter();
   const [fund, setFund] = useState<Fund | null>(null);
   const [installments, setInstallments] = useState<Installment[]>([]);
   const [editing, setEditing] = useState(false);
@@ -118,9 +118,9 @@ export const MutualFundDetailPage = ({ id }: { id: string }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/mutual-funds')}>
+        <Button variant="ghost" size="sm" onClick={back}>
           <ArrowLeft className="h-4 w-4" />
-          Back to mutual funds
+          Back
         </Button>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
