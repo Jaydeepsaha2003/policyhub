@@ -18,8 +18,6 @@ jobs:
         include:
           - os: windows-latest
             artifact: windows
-          - os: macos-latest
-            artifact: macos
 
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +29,7 @@ jobs:
 
       # node-gyp (used when better-sqlite3 has no prebuilt binary) requires
       # Python's distutils module, which was removed in Python 3.12+.
-      # Pin to 3.11 so the macOS / Windows runners use a compatible Python.
+      # Pin to 3.11 so the runner uses a compatible Python.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -46,20 +44,11 @@ jobs:
           # Skip code signing — produces an unsigned .exe.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Package (macOS)
-        if: matrix.os == 'macos-latest'
-        run: npm run package:mac
-        env:
-          # Skip code signing — produces an unsigned .dmg.
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: PolicyHub-${{ matrix.artifact }}
-          path: |
-            release/*.exe
-            release/*.dmg
+          path: release/*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -81,9 +70,7 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/PolicyHub-windows/*.exe
-            artifacts/PolicyHub-macos/*.dmg
+          files: artifacts/PolicyHub-windows/*.exe
           generate_release_notes: true
           draft: false
           prerelease: false
