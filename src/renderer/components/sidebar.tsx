@@ -9,7 +9,7 @@ const nav: { key: Route['name']; label: string; path: string; icon: React.Compon
   { key: 'policies', label: 'Policies', path: '/policies', icon: FileText },
   { key: 'mutual-funds', label: 'Mutual funds', path: '/mutual-funds', icon: LineChart },
   { key: 'payments', label: 'Payments', path: '/payments', icon: IndianRupee },
-  { key: 'repayments', label: 'Repayments', path: '/repayments', icon: Banknote },
+  { key: 'repayments', label: 'Maturity', path: '/repayments', icon: Banknote },
   { key: 'calendar', label: 'Calendar', path: '/calendar', icon: CalendarDays },
   { key: 'reminders', label: 'Reminders', path: '/reminders', icon: BellRing },
   { key: 'valuation', label: 'Valuation', path: '/valuation', icon: Calculator },

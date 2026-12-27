@@ -521,7 +521,7 @@ export const SettingsPage = () => {
                   const res = await window.policyhub.cloud.sync();
                   if (res.ok) {
                     toast.success(
-                      `Synced — ${res.counts?.policies ?? 0} policies, ${res.counts?.installments ?? 0} installments, ${res.counts?.repayments ?? 0} repayments`,
+                      `Synced — ${res.counts?.policies ?? 0} policies, ${res.counts?.installments ?? 0} installments, ${res.counts?.repayments ?? 0} maturity payouts`,
                     );
                     await load();
                   } else {
@@ -643,7 +643,7 @@ export const SettingsPage = () => {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Reset all data on this device?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Every policy, premium payment, repayment, attachment, reminder log
+                    Every policy, premium payment, maturity payout, attachment, reminder log
                     and setting will be permanently deleted. The app will quit and
                     relaunch with an empty database — you'll go through the setup wizard
                     again. There is no undo.

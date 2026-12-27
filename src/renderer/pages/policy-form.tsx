@@ -157,6 +157,11 @@ const defaults: PolicyFormValues = {
   maturityIfsc: undefined,
   maturityBranchName: undefined,
   maturityAccountHolder: undefined,
+  debitBankName: undefined,
+  debitAccountNo: undefined,
+  debitIfsc: undefined,
+  debitAccountHolder: undefined,
+  debitBranchName: undefined,
   notes: undefined,
 };
 
@@ -174,7 +179,7 @@ const STEPS = [
     title: 'Basic info',
     description: 'Policy identifier, holder, and insurer details.',
     // Fields to validate before allowing "Next".
-    validate: ['policyNo', 'policyHolder', 'companyName', 'planName', 'holderEmail', 'holderPhone'] as const,
+    validate: ['policyNo', 'policyHolder', 'companyName', 'planName', 'holderEmail', 'holderPhone', 'debitIfsc'] as const,
   },
   {
     key: 'premium',
@@ -438,6 +443,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
 
   // Field sections, rendered conditionally based on layout (wizard vs tabs).
   const basicSection = (
+    <div className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <Field label="Policy no" required error={errs.policyNo?.message}>
         <Input {...reg('policyNo')} />
@@ -477,6 +483,37 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
       <Field label="Branch name">
         <Input {...reg('branchName')} />
       </Field>
+    </div>
+      <Card className="bg-muted/30 shadow-none">
+        <CardHeader className="p-4 pb-3">
+          <CardTitle className="text-sm">Auto-debit details</CardTitle>
+          <CardDescription>
+            Set this once if premiums are debited automatically. Mark paid will then use
+            Auto-debit and this account.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 p-4 pt-0 sm:grid-cols-2 xl:grid-cols-3">
+          <Field label="Bank name">
+            <Input {...reg('debitBankName')} placeholder="HDFC Bank" />
+          </Field>
+          <Field label="Account number">
+            <Input {...reg('debitAccountNo')} placeholder="50100123456789" />
+          </Field>
+          <Field label="Account holder">
+            <Input {...reg('debitAccountHolder')} placeholder="Name on the bank account" />
+          </Field>
+          <Field label="IFSC" error={errs.debitIfsc?.message}>
+            <Input
+              {...reg('debitIfsc')}
+              placeholder="HDFC0000123"
+              style={{ textTransform: 'uppercase' }}
+            />
+          </Field>
+          <Field label="Bank branch">
+            <Input {...reg('debitBranchName')} />
+          </Field>
+        </CardContent>
+      </Card>
     </div>
   );
 
@@ -638,7 +675,7 @@ export const PolicyFormPage = ({ mode, initial, onSaved }: Props) => {
                 }
               }}
             >
-              Sync maturity → Repayments
+              Sync to Maturity tab
             </Button>
           )}
         </CardHeader>

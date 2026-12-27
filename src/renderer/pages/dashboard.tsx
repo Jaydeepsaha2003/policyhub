@@ -34,6 +34,7 @@ import {
   formatCurrencyCompactPaise,
   formatDate,
   isoToday,
+  debitAccountLabel,
 } from '@/lib/utils';
 import { MarkPaidDialog } from './mark-paid-dialog';
 import { toast } from 'sonner';
@@ -97,6 +98,8 @@ type MonthRow = {
   policyNo: string | null;
   policyHolder: string | null;
   companyName: string | null;
+  debitBankName: string | null;
+  debitAccountNo: string | null;
   // MF fields (null for policy rows).
   mutualFundId: string | null;
   folioNo: string | null;
@@ -119,6 +122,7 @@ export const DashboardPage = () => {
   const [monthPage, setMonthPage] = useState(0);
   const [markPaymentId, setMarkPaymentId] = useState<string | null>(null);
   const [markDefault, setMarkDefault] = useState(0);
+  const [markDebit, setMarkDebit] = useState<string | null>(null);
   // The mark-paid dialog needs to know which IPC to call. Default to
   // 'policy' since that's the most common case.
   const [markKind, setMarkKind] = useState<'policy' | 'mutual_fund'>('policy');
@@ -395,6 +399,7 @@ export const DashboardPage = () => {
                               e.stopPropagation();
                               setMarkKind(r.kind);
                               setMarkDefault(r.expectedAmount / 100);
+                              setMarkDebit(debitAccountLabel(r));
                               setMarkPaymentId(r.id);
                             }}
                           >
@@ -492,6 +497,8 @@ export const DashboardPage = () => {
         paymentId={markPaymentId}
         defaultAmount={markDefault}
         kind={markKind}
+        defaultDebitAccount={markDebit}
+        autoDebit={Boolean(markDebit)}
         onClose={() => setMarkPaymentId(null)}
         onSaved={() => load()}
       />

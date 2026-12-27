@@ -33,7 +33,7 @@ const titleFor = (name: string): string => {
     case 'valuation':
       return 'Valuation';
     case 'repayments':
-      return 'Repayments';
+      return 'Maturity';
     case 'settings':
       return 'Settings';
     default:

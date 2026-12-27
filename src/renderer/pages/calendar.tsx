@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from '@/lib/router';
 import { usePeriod } from '@/lib/period';
-import { formatCurrencyPaise, formatDate } from '@/lib/utils';
+import { debitAccountLabel, formatCurrencyPaise, formatDate } from '@/lib/utils';
 import { MODE_LABEL } from './policy-detail';
 import { statusLabel } from './policies';
 import { toast } from 'sonner';
@@ -213,7 +213,7 @@ const SOURCE_LABEL: Record<ChipKind, string> = {
   premium: 'Policy premiums',
   maturity: 'Policy maturity',
   mf_sip: 'MF SIPs',
-  repayment: 'Repayments',
+  repayment: 'Maturity payouts',
 };
 
 // Local-time YYYY-MM-DD. We cannot use `Date.toISOString().slice(0,10)`
@@ -471,6 +471,7 @@ export const CalendarPage = () => {
             ['Payment mode', MODE_LABEL[policy.paymentMode]],
             ['Sum assured', formatCurrencyPaise(policy.sumAssured)],
             ['Matures on', formatDate(policy.maturityDate)],
+            ['Auto-debit account', debitAccountLabel(policy)],
             ['Agent', [policy.agentName, policy.agentContact].filter(Boolean).join(' · ')],
             ['Paid', settled(p.paidAmount, p.paidDate, p.paymentMethod, p.paymentSourceName)],
           ],
@@ -1652,7 +1653,7 @@ const KIND_LABEL: Record<ChipKind, string> = {
   premium: 'Policy premium',
   maturity: 'Policy maturity',
   mf_sip: 'Mutual fund SIP',
-  repayment: 'Repayment',
+  repayment: 'Maturity payout',
 };
 
 const KIND_OPEN_VERB: Record<ChipKind, string> = {
@@ -1660,7 +1661,7 @@ const KIND_OPEN_VERB: Record<ChipKind, string> = {
   premium: 'Open policy',
   maturity: 'Open policy',
   mf_sip: 'Open mutual fund',
-  repayment: 'Open repayments',
+  repayment: 'Open Maturity',
 };
 
 const ChipPopup = ({

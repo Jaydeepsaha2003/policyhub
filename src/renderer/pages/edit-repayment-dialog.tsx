@@ -129,7 +129,7 @@ export const EditRepaymentDialog = ({
         refNo: status === 'received' ? refNo || null : null,
         notes: notes || null,
       });
-      toast.success('Repayment updated');
+      toast.success('Payout updated');
       onSaved();
       onClose();
     } catch (err) {
@@ -143,7 +143,7 @@ export const EditRepaymentDialog = ({
     <Dialog open={Boolean(repayment)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Edit repayment</DialogTitle>
+          <DialogTitle>Edit payout</DialogTitle>
           <DialogDescription>
             Change any field including status. Switching status to "received"
             will require received date and amount.

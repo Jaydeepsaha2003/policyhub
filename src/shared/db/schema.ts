@@ -45,6 +45,12 @@ export const policies = sqliteTable('policies', {
   maturityIfsc: text('maturity_ifsc'),
   maturityBranchName: text('maturity_branch_name'),
   maturityAccountHolder: text('maturity_account_holder'),
+  // Standing auto-debit account for premiums. Pre-fills Mark paid.
+  debitBankName: text('debit_bank_name'),
+  debitAccountNo: text('debit_account_no'),
+  debitIfsc: text('debit_ifsc'),
+  debitAccountHolder: text('debit_account_holder'),
+  debitBranchName: text('debit_branch_name'),
   notes: text('notes'),
   createdAt: text('created_at')
     .notNull()

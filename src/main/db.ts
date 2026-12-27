@@ -77,6 +77,11 @@ const applySchema = (sqlite: Database.Database) => {
       maturity_ifsc TEXT,
       maturity_branch_name TEXT,
       maturity_account_holder TEXT,
+      debit_bank_name TEXT,
+      debit_account_no TEXT,
+      debit_ifsc TEXT,
+      debit_account_holder TEXT,
+      debit_branch_name TEXT,
       notes TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -283,6 +288,11 @@ const applySchema = (sqlite: Database.Database) => {
   addColumnIfMissing(sqlite, 'policies', 'maturity_ifsc', 'TEXT');
   addColumnIfMissing(sqlite, 'policies', 'maturity_branch_name', 'TEXT');
   addColumnIfMissing(sqlite, 'policies', 'maturity_account_holder', 'TEXT');
+  addColumnIfMissing(sqlite, 'policies', 'debit_bank_name', 'TEXT');
+  addColumnIfMissing(sqlite, 'policies', 'debit_account_no', 'TEXT');
+  addColumnIfMissing(sqlite, 'policies', 'debit_ifsc', 'TEXT');
+  addColumnIfMissing(sqlite, 'policies', 'debit_account_holder', 'TEXT');
+  addColumnIfMissing(sqlite, 'policies', 'debit_branch_name', 'TEXT');
   addColumnIfMissing(sqlite, 'premium_payments', 'payment_source', 'TEXT');
   addColumnIfMissing(sqlite, 'premium_payments', 'payment_source_name', 'TEXT');
   addColumnIfMissing(sqlite, 'settings', 'cloud_sheet_url', 'TEXT');

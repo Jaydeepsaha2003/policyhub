@@ -28,6 +28,11 @@ export const formatDate = (iso: string | null | undefined) => {
 
 export const isoToday = () => new Date().toISOString().slice(0, 10);
 
+// "HDFC Bank · 1234" from a policy's standing auto-debit account, or null.
+export const debitAccountLabel = (
+  p: { debitBankName?: string | null; debitAccountNo?: string | null } | null | undefined,
+): string | null => [p?.debitBankName, p?.debitAccountNo].filter(Boolean).join(' · ') || null;
+
 export const paiseToRupees = (paise: number | null | undefined): number =>
   paise === null || paise === undefined ? 0 : paise / 100;
 

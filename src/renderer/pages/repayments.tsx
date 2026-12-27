@@ -133,7 +133,7 @@ export const RepaymentsPage = () => {
         })),
       );
     } catch (err) {
-      toast.error('Failed to load repayments', { description: (err as Error).message });
+      toast.error('Failed to load maturity payouts', { description: (err as Error).message });
     }
   };
 
@@ -295,7 +295,7 @@ export const RepaymentsPage = () => {
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" />
-              Add repayment
+              Add payout
             </Button>
             <Button variant="outline" size="sm" onClick={downloadTemplate} disabled={downloading}>
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
@@ -313,9 +313,9 @@ export const RepaymentsPage = () => {
         <CardContent className="p-0">
           {filtered.length === 0 ? (
             <TableEmpty>
-              <div>No repayments match these filters.</div>
+              <div>No payouts match these filters.</div>
               <Button size="sm" onClick={() => setAddOpen(true)}>
-                Add your first repayment
+                Add your first payout
               </Button>
             </TableEmpty>
           ) : (
@@ -395,7 +395,7 @@ export const RepaymentsPage = () => {
                         <Button
                           size="icon"
                           variant="ghost"
-                          title="Edit repayment"
+                          title="Edit payout"
                           onClick={() =>
                             setEditRow({
                               id: r.id,
@@ -423,7 +423,7 @@ export const RepaymentsPage = () => {
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Delete this repayment?</AlertDialogTitle>
+                              <AlertDialogTitle>Delete this payout?</AlertDialogTitle>
                               <AlertDialogDescription>
                                 "{r.title}" (installment {r.installmentNo}) will be removed.
                                 This cannot be undone.
@@ -436,7 +436,7 @@ export const RepaymentsPage = () => {
                                 onClick={async () => {
                                   try {
                                     await window.policyhub.repayments.remove(r.id);
-                                    toast.success('Repayment deleted');
+                                    toast.success('Payout deleted');
                                     await load();
                                   } catch (err) {
                                     toast.error('Delete failed', {
@@ -595,7 +595,7 @@ const AddRepaymentDialog = ({
         notes: notes || undefined,
       });
       toast.success(
-        ids.length === 1 ? 'Repayment added' : `${ids.length} repayments added`,
+        ids.length === 1 ? 'Payout added' : `${ids.length} payouts added`,
       );
       onSaved();
     } catch (err) {
@@ -609,7 +609,7 @@ const AddRepaymentDialog = ({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add repayment</DialogTitle>
+          <DialogTitle>Add payout</DialogTitle>
           <DialogDescription>
             Record an expected incoming receipt — survival benefit, money-back, regular
             income maturity, commission, etc. Pick a recurring frequency and PolicyHub
@@ -801,7 +801,7 @@ const MarkReceivedDialog = ({
     <Dialog open={Boolean(repayment)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Mark repayment received</DialogTitle>
+          <DialogTitle>Mark payout received</DialogTitle>
           <DialogDescription>
             {repayment ? (
               <>

@@ -28,11 +28,12 @@ type Props = {
   policyId: string;
   pending: Pending[];
   defaultDebitAccount?: string | null;
+  autoDebit?: boolean;
   onClose: () => void;
   onSaved: () => void;
 };
 
-export const BulkPayDialog = ({ open, policyId, pending, defaultDebitAccount, onClose, onSaved }: Props) => {
+export const BulkPayDialog = ({ open, policyId, pending, defaultDebitAccount, autoDebit = false, onClose, onSaved }: Props) => {
   const [upToDate, setUpToDate] = useState(isoToday());
   const [method, setMethod] = useState('UPI');
   const [account, setAccount] = useState('');
@@ -41,10 +42,10 @@ export const BulkPayDialog = ({ open, policyId, pending, defaultDebitAccount, on
   useEffect(() => {
     if (open) {
       setUpToDate(isoToday());
-      setMethod('UPI');
+      setMethod(autoDebit ? 'Auto-debit' : 'UPI');
       setAccount(defaultDebitAccount ?? '');
     }
-  }, [open, defaultDebitAccount]);
+  }, [open, defaultDebitAccount, autoDebit]);
 
   const affected = useMemo(
     () =>

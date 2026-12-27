@@ -337,6 +337,7 @@ export const currentMonthPayments = () => {
                 pp.paid_date AS paidDate, pp.paid_amount AS paidAmount,
                 p.id AS policyId, p.policy_no AS policyNo,
                 p.policy_holder AS policyHolder, p.company_name AS companyName,
+                p.debit_bank_name AS debitBankName, p.debit_account_no AS debitAccountNo,
                 NULL AS mutualFundId, NULL AS folioNo,
                 NULL AS accountHolder, NULL AS provider, NULL AS schemeName
            FROM premium_payments pp
@@ -351,6 +352,7 @@ export const currentMonthPayments = () => {
                 mp.paid_date AS paidDate, mp.paid_amount AS paidAmount,
                 NULL AS policyId, NULL AS policyNo,
                 NULL AS policyHolder, NULL AS companyName,
+                m.debit_bank_name AS debitBankName, m.debit_account_no AS debitAccountNo,
                 m.id AS mutualFundId, m.folio_no AS folioNo,
                 m.account_holder AS accountHolder,
                 m.provider AS provider, m.scheme_name AS schemeName

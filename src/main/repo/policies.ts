@@ -62,6 +62,11 @@ const normalize = (input: PolicyFormInput) => ({
   maturityIfsc: input.maturityIfsc?.trim().toUpperCase() || null,
   maturityBranchName: input.maturityBranchName?.trim() || null,
   maturityAccountHolder: input.maturityAccountHolder?.trim() || null,
+  debitBankName: input.debitBankName?.trim() || null,
+  debitAccountNo: input.debitAccountNo?.trim() || null,
+  debitIfsc: input.debitIfsc?.trim().toUpperCase() || null,
+  debitAccountHolder: input.debitAccountHolder?.trim() || null,
+  debitBranchName: input.debitBranchName?.trim() || null,
   notes: input.notes?.trim() || null,
 });
 

@@ -40,8 +40,8 @@ const RecycleBinHelp = () => (
       </ol>
       <p className="mt-2 text-muted-foreground">
         The policy disappears from the Policies list. Its premium payments
-        and any maturity repayments tied to it are hidden from the Payments
-        and Repayments tabs as well, and from the dashboard.
+        and any maturity payouts tied to it are hidden from the Payments
+        and Maturity tabs as well, and from the dashboard.
       </p>
     </section>
 
@@ -65,9 +65,9 @@ const RecycleBinHelp = () => (
       </ol>
       <p className="mt-2 text-muted-foreground">
         The policy reappears in the Policies list <em>exactly as it was</em>.
-        All its premium installments and repayments come back too — they
+        All its premium installments and maturity payouts come back too — they
         were only hidden, never deleted. Past paid payments and received
-        repayments keep their records.
+        payouts keep their records.
       </p>
     </section>
 
@@ -88,8 +88,8 @@ const RecycleBinHelp = () => (
         </li>
         <li>All <strong>attachments</strong> uploaded to the policy are removed.</li>
         <li>
-          <strong>Maturity repayments</strong> are kept, but unlinked from
-          the policy — they will show up in the Repayments tab as
+          <strong>Maturity payouts</strong> are kept, but unlinked from
+          the policy — they will show up in the Maturity tab as
           standalone entries without a policy number. You can delete them
           manually if you don't need them.
         </li>
@@ -116,7 +116,7 @@ const RecycleBinHelp = () => (
       </h3>
       <p className="text-muted-foreground">
         No. While a policy is in the Recycle Bin, it's filtered out of the
-        Policies list, Payments tab, Repayments tab, dashboard counts, the
+        Policies list, Payments tab, Maturity tab, dashboard counts, the
         valuation page, and reminders. Restore the policy if you need its
         data in those places again.
       </p>
@@ -177,12 +177,12 @@ const PaymentsHelp = () => (
 const RepaymentsHelp = () => (
   <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
     <p>
-      Repayments are payouts you expect to receive — most often, the
+      The Maturity tab lists payouts you expect to receive — most often, the
       maturity amount from a policy. PolicyHub creates these automatically
       when you save a non-matured policy with a maturity date.
     </p>
     <p>
-      You can also add standalone repayments that aren't linked to any
+      You can also add standalone payouts that aren't linked to any
       policy. Those stay visible even if you delete every policy.
     </p>
   </div>
@@ -322,7 +322,7 @@ const topics: Topic[] = [
   { id: 'mutual-funds', title: 'Mutual Funds', content: <MutualFundsHelp /> },
   { id: 'calendar', title: 'Calendar', content: <CalendarHelp /> },
   { id: 'payments', title: 'Payments', content: <PaymentsHelp /> },
-  { id: 'repayments', title: 'Repayments', content: <RepaymentsHelp /> },
+  { id: 'repayments', title: 'Maturity', content: <RepaymentsHelp /> },
 ];
 
 export const HelpDialog = ({ collapsed = false }: { collapsed?: boolean }) => {

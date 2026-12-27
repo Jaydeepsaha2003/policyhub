@@ -30,6 +30,8 @@ type Props = {
   defaultDebitAccountNo?: string | null;
   // Policy rows: account to pre-fill when the method is Auto-debit.
   defaultDebitAccount?: string | null;
+  // The policy has a standing auto-debit account: start on that method.
+  autoDebit?: boolean;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -44,6 +46,7 @@ export const MarkPaidDialog = ({
   defaultDebitBank,
   defaultDebitAccountNo,
   defaultDebitAccount,
+  autoDebit = false,
   onClose,
   onSaved,
 }: Props) => {
@@ -62,7 +65,7 @@ export const MarkPaidDialog = ({
     if (paymentId) {
       setPaidDate(isoToday());
       setPaidAmount(String(defaultAmount || ''));
-      setPaymentMethod('UPI');
+      setPaymentMethod(kind === 'policy' && autoDebit ? 'Auto-debit' : 'UPI');
       setPaymentSource('Bank');
       // Pre-fill source name from the fund's default debit account
       // (when this is an MF installment). The user can edit before saving.
@@ -77,7 +80,7 @@ export const MarkPaidDialog = ({
       setReceipt('');
       setNotes('');
     }
-  }, [paymentId, defaultAmount, kind, defaultDebitBank, defaultDebitAccountNo, defaultDebitAccount]);
+  }, [paymentId, defaultAmount, kind, defaultDebitBank, defaultDebitAccountNo, defaultDebitAccount, autoDebit]);
 
   const submit = async () => {
     if (!paymentId) return;

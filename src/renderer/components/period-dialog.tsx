@@ -59,7 +59,7 @@ export const PeriodDialog = () => {
           <DialogHeader>
             <DialogTitle>Change period</DialogTitle>
             <DialogDescription>
-              Applies to Dashboard, Payments, Repayments and the Calendar list and events views.
+              Applies to Dashboard, Payments, Maturity and the Calendar list and events views.
             </DialogDescription>
           </DialogHeader>
           <form

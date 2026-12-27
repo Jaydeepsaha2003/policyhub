@@ -17,7 +17,7 @@ import {
 import { Loader2, Trash2, ArrowLeft, CheckCheck } from 'lucide-react';
 import { useRouter } from '@/lib/router';
 import { toast } from 'sonner';
-import { cn, formatCurrencyPaise, formatDate, isoToday, paiseToRupees } from '@/lib/utils';
+import { cn, debitAccountLabel, formatCurrencyPaise, formatDate, isoToday, paiseToRupees } from '@/lib/utils';
 import { statusLabel, statusVariant } from './policies';
 import { PolicyFormPage } from './policy-form';
 import { MarkPaidDialog } from './mark-paid-dialog';
@@ -162,6 +162,11 @@ export const PolicyDetailPage = ({ id }: { id: string }) => {
     maturityIfsc: policy.maturityIfsc ?? undefined,
     maturityBranchName: policy.maturityBranchName ?? undefined,
     maturityAccountHolder: policy.maturityAccountHolder ?? undefined,
+    debitBankName: policy.debitBankName ?? undefined,
+    debitAccountNo: policy.debitAccountNo ?? undefined,
+    debitIfsc: policy.debitIfsc ?? undefined,
+    debitAccountHolder: policy.debitAccountHolder ?? undefined,
+    debitBranchName: policy.debitBranchName ?? undefined,
     notes: policy.notes ?? undefined,
   };
 
@@ -170,6 +175,7 @@ export const PolicyDetailPage = ({ id }: { id: string }) => {
     .reverse()
     .find((p) => p.paymentMethod === 'Auto-debit' && p.paymentSourceName)?.paymentSourceName;
 
+  const debitAccount = debitAccountLabel(policy); // one-time setup on the policy
   const todayIso = isoToday();
   const paid = payments.filter((p) => p.status === 'paid');
   const unpaid = payments.filter((p) => p.status !== 'paid');
@@ -301,6 +307,12 @@ export const PolicyDetailPage = ({ id }: { id: string }) => {
             <div className="text-xs text-muted-foreground tabular-nums">
               {paid.length} of {payments.length} installments paid
             </div>
+            {debitAccount && (
+              <div className="break-words text-xs">
+                <span className="text-muted-foreground">Auto-debit from </span>
+                <span className="font-medium">{debitAccount}</span>
+              </div>
+            )}
           </div>
           <Table wrapperClassName="min-h-0 flex-1" className="[&_td]:px-2 [&_td]:py-2">
             <TableHeader className="sr-only">
@@ -358,7 +370,8 @@ export const PolicyDetailPage = ({ id }: { id: string }) => {
       <MarkPaidDialog
         paymentId={markPaymentId}
         defaultAmount={markDefault}
-        defaultDebitAccount={lastDebitAccount}
+        defaultDebitAccount={debitAccount ?? lastDebitAccount}
+        autoDebit={Boolean(debitAccount)}
         onClose={() => setMarkPaymentId(null)}
         onSaved={() => load(true)}
       />
@@ -367,7 +380,8 @@ export const PolicyDetailPage = ({ id }: { id: string }) => {
         open={bulkOpen}
         policyId={id}
         pending={payments as any}
-        defaultDebitAccount={lastDebitAccount}
+        defaultDebitAccount={debitAccount ?? lastDebitAccount}
+        autoDebit={Boolean(debitAccount)}
         onClose={() => setBulkOpen(false)}
         onSaved={() => load(true)}
       />

@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatCurrencyPaise, formatDate } from '@/lib/utils';
+import { debitAccountLabel, formatCurrencyPaise, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
 import { MarkPaidDialog } from './mark-paid-dialog';
 import { EditPaymentDialog, type EditablePayment } from './edit-payment-dialog';
@@ -67,7 +67,7 @@ type UnifiedRow =
   | ({ kind: 'policy' } & Row)
   | ({ kind: 'mutual_fund' } & MfRow);
 
-type PolicyLite = { id: string; policyNo: string; policyHolder: string; companyName: string };
+type PolicyLite = { id: string; policyNo: string; policyHolder: string; companyName: string; debitBankName: string | null; debitAccountNo: string | null };
 
 const statusBadge = (s: 'pending' | 'paid' | 'overdue') =>
   s === 'paid' ? (
@@ -146,6 +146,7 @@ export const PaymentsPage = () => {
   const [markId, setMarkId] = useState<string | null>(null);
   const [markKind, setMarkKind] = useState<'policy' | 'mutual_fund'>('policy');
   const [markDefault, setMarkDefault] = useState(0);
+  const [markPolicyDebit, setMarkPolicyDebit] = useState<string | null>(null);
   const [markDebit, setMarkDebit] = useState<{
     bank: string | null;
     accountNo: string | null;
@@ -183,6 +184,8 @@ export const PaymentsPage = () => {
           policyNo: r.policyNo,
           policyHolder: r.policyHolder,
           companyName: r.companyName,
+          debitBankName: r.debitBankName,
+          debitAccountNo: r.debitAccountNo,
         })),
       );
     } catch (err) {
@@ -821,6 +824,7 @@ export const PaymentsPage = () => {
                               e.stopPropagation();
                               setMarkKind(r.kind);
                               setMarkDefault(r.expectedAmount / 100);
+                              setMarkPolicyDebit(debitAccountLabel(p));
                               if (!isPolicy) {
                                 setMarkDebit({ bank: r.debitBankName, accountNo: r.debitAccountNo });
                               }
@@ -902,6 +906,8 @@ export const PaymentsPage = () => {
         kind={markKind}
         defaultDebitBank={markDebit.bank}
         defaultDebitAccountNo={markDebit.accountNo}
+        defaultDebitAccount={markPolicyDebit}
+        autoDebit={Boolean(markPolicyDebit)}
         onClose={() => setMarkId(null)}
         onSaved={() => load()}
       />

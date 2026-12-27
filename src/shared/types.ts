@@ -138,6 +138,11 @@ export type PolicyFormInput = {
   maturityIfsc?: string;
   maturityBranchName?: string;
   maturityAccountHolder?: string;
+  debitBankName?: string;
+  debitAccountNo?: string;
+  debitIfsc?: string;
+  debitAccountHolder?: string;
+  debitBranchName?: string;
   notes?: string;
 };
 
